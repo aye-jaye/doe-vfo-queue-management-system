@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DOE VFO – Login</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root{
+      --navy-900:#071B3F; --navy-800:#0B2D6B; --navy-700:#123B85;
+      --gold-500:#E8B23C; --gold-100:#FBF0D6;
+      --ink:#16213E; --muted:#8288A3; --border:#E2E6F0;
+      --danger:#B23A2E; --danger-bg:#FCEAE8;
+    }
+    html, body {
+      width: 100vw; height: 100vh; overflow: hidden;
+      font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+    }
+    .bg {
+      position: fixed; inset: 0;
+      background: url('login-bg.png') center/cover no-repeat;
+    }
+    .overlay {
+      position: fixed; inset: 0;
+      background:
+        radial-gradient(circle at 15% 85%, rgba(232,178,60,0.22) 0%, rgba(232,178,60,0) 45%),
+        linear-gradient(140deg, rgba(7,27,63,0.82) 0%, rgba(11,45,107,0.72) 55%, rgba(18,59,133,0.6) 100%);
+      display: flex; align-items: center; justify-content: center;
+      padding: 20px;
+    }
+
+    /* Split panel layout on wider screens */
+    .shell {
+      display: flex;
+      width: 100%;
+      max-width: 840px;
+      max-height: 92vh;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 30px 80px rgba(0,0,0,0.35);
+    }
+
+    .brand-pane {
+      flex: 1 1 46%;
+      position: relative;
+      background:
+        radial-gradient(circle at 85% 8%, rgba(232,178,60,0.28) 0%, rgba(232,178,60,0) 55%),
+        linear-gradient(155deg, var(--navy-900) 0%, var(--navy-800) 60%, var(--navy-700) 100%);
+      color: #fff;
+      padding: 40px 34px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+    .brand-pane::before {
+      content: '';
+      position: absolute; inset: 0; pointer-events: none;
+      opacity: 0.14;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg fill='none' stroke='%23FFD874' stroke-width='1.6'%3E%3Ccircle cx='130' cy='130' r='100'/%3E%3Ccircle cx='130' cy='130' r='70'/%3E%3Cpath d='M130 6 L130 254 M6 130 L254 130 M40 40 L220 220 M220 40 L40 220'/%3E%3C/g%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: -40px -60px;
+      background-size: 300px 300px;
+    }
+    .brand-top { position: relative; display:flex; align-items:center; gap:12px; }
+    .brand-top img { height: 46px; width: 46px; object-fit: contain; border-radius: 10px; background:#fff; padding:4px; }
+    .brand-top .eyebrow { font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold-500); font-weight: 700; }
+    .brand-top .org { font-family:'Plus Jakarta Sans', sans-serif; font-size: 13.5px; font-weight: 700; line-height:1.35; margin-top:2px; }
+
+    .brand-mid { position: relative; margin-top: 30px; }
+    .brand-mid h2 {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 26px; font-weight: 800; line-height: 1.25;
+    }
+    .brand-mid p {
+      font-size: 12.5px; color: rgba(255,255,255,0.72);
+      margin-top: 10px; line-height: 1.6; max-width: 30ch;
+    }
+
+    .brand-bottom { position: relative; font-size: 10.5px; color: rgba(255,255,255,0.55); }
+
+    .form-pane {
+      flex: 1 1 54%;
+      background: rgba(255,255,255,0.98);
+      padding: 44px 40px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      overflow-y: auto;
+    }
+    .form-pane h3 {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 19px; font-weight: 800; color: var(--ink);
+    }
+    .form-pane .sub {
+      font-size: 12px; color: var(--muted); margin-top: 4px; margin-bottom: 24px;
+    }
+
+    .form-group { margin-bottom: 16px; }
+    label { font-size: 11.5px; font-weight: 700; color: #4A5170; display: block; margin-bottom: 6px; letter-spacing: 0.01em; }
+    .input-wrap { position: relative; }
+    .input-wrap svg { position:absolute; left:12px; top:50%; transform:translateY(-50%); opacity:0.55; }
+    input {
+      width: 100%; padding: 11px 12px 11px 36px;
+      border: 1.5px solid var(--border); border-radius: 9px;
+      font-size: 13.5px; font-family: inherit; outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      color: var(--ink);
+    }
+    input:focus { border-color: var(--navy-700); box-shadow: 0 0 0 3px rgba(11,45,107,0.12); }
+    .btn-login {
+      width: 100%; padding: 12px;
+      background: var(--navy-800); color: #fff;
+      border: none; border-radius: 9px;
+      font-size: 14px; font-weight: 700;
+      cursor: pointer; margin-top: 8px;
+      transition: background 0.2s, box-shadow 0.2s, transform 0.1s;
+      box-shadow: 0 6px 18px rgba(11,45,107,0.28);
+      letter-spacing: 0.01em;
+    }
+    .btn-login:hover { background: var(--navy-700); }
+    .btn-login:active { transform: translateY(1px); }
+    .btn-login:disabled { background: #aaa; cursor: not-allowed; box-shadow:none; }
+    .error-msg {
+      font-size: 12px; color: var(--danger);
+      background: var(--danger-bg); border-radius: 8px;
+      padding: 9px 11px; margin-bottom: 14px; display: none;
+      border-left: 3px solid var(--danger);
+    }
+    .pw-toggle {
+      position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; cursor: pointer;
+      color: var(--muted); padding: 6px; display: flex; border-radius: 6px;
+    }
+    .pw-toggle:hover { color: var(--navy-700); background: var(--navy-050); }
+    input#login-password { padding-right: 34px; }
+    .caps-hint {
+      display: none; align-items: center; gap: 6px;
+      font-size: 11px; color: #8A6116; background: #FBF0DA;
+      border-radius: 6px; padding: 5px 9px; margin-top: 6px;
+    }
+    .caps-hint.show { display: flex; }
+    .row-between {
+      display: flex; align-items: center; justify-content: space-between;
+      margin: 2px 0 14px;
+    }
+    .remember-row {
+      display: flex; align-items: center; gap: 7px;
+      font-size: 12px; color: var(--muted); font-weight: 500;
+    }
+    .remember-row input { width: auto; padding: 0; accent-color: var(--navy-700); }
+    .login-footer {
+      text-align: center; font-size: 10.5px; color: var(--muted);
+      margin-top: 22px; line-height: 1.6;
+    }
+    a:focus-visible, button:focus-visible, input:focus-visible {
+      outline: 2.5px solid var(--gold-500); outline-offset: 2px;
+    }
+
+    @media (max-width: 720px) {
+      .shell { flex-direction: column; max-height: 94vh; }
+      .brand-pane { padding: 26px 26px 22px; }
+      .brand-mid h2 { font-size: 21px; }
+      .brand-mid p { display: none; }
+      .form-pane { padding: 30px 26px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg"></div>
+  <div class="overlay">
+    <div class="shell">
+
+      <!-- BRAND PANE -->
+      <div class="brand-pane">
+        <div class="brand-top">
+          <img src="logo.png" alt="DOE Logo" onerror="this.style.display='none'">
+          <div>
+            <div class="eyebrow">Republic of the Philippines</div>
+            <div class="org">Department of Energy<br>Visayas Field Office</div>
+          </div>
+        </div>
+        <div class="brand-mid">
+          <h2>Queue Management<br>System</h2>
+          <p>Sign in with your staff credentials to manage the service queue, monitor windows, and assist walk-in clients.</p>
+        </div>
+        <div class="brand-bottom">Staff &amp; Authorized Personnel Only</div>
+      </div>
+
+      <!-- FORM PANE -->
+      <div class="form-pane">
+        <h3>Staff Login</h3>
+        <div class="sub">Enter your credentials to access the dashboard.</div>
+
+        <div class="error-msg" id="login-error" role="alert"></div>
+
+        <div class="form-group">
+          <label for="login-username">Username</label>
+          <div class="input-wrap">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-5 0-9 2.5-9 6v2h18v-2c0-3.5-4-6-9-6Z" fill="#8288A3"/></svg>
+            <input type="text" id="login-username" placeholder="Enter username"
+              autocomplete="username" aria-label="Username"
+              onkeydown="if(event.key==='Enter')doLogin()">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="login-password">Password</label>
+          <div class="input-wrap">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 10V8a6 6 0 1 1 12 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1Zm2 0h8V8a4 4 0 1 0-8 0v2Z" fill="#8288A3"/></svg>
+            <input type="password" id="login-password" placeholder="Enter password"
+              autocomplete="current-password" aria-label="Password"
+              onkeydown="if(event.key==='Enter')doLogin()">
+            <button type="button" class="pw-toggle" id="pw-toggle" onclick="togglePw()" aria-label="Show password" aria-pressed="false">
+              <i class="bi bi-eye" id="pw-toggle-icn" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="caps-hint" id="caps-hint" role="status"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>Caps Lock is on</div>
+        </div>
+
+        <div class="row-between">
+          <label class="remember-row">
+            <input type="checkbox" id="remember-username">
+            Remember username
+          </label>
+        </div>
+
+        <button class="btn-login" id="login-btn" onclick="doLogin()">Log In</button>
+
+        <div class="login-footer">
+          Department of Energy &middot; Visayas Field Office<br>
+          Queue Management System v1.0
+        </div>
+      </div>
+
+    </div>
+  </div>
+  <script>
+    // If already logged in, go straight to the app
+    fetch('/api/me').then(r => {
+      if (r.ok) window.location.href = '/';
+    });
+
+    // ── Remember username (client-side only, does not touch auth logic) ──
+    (function () {
+      var savedUser = localStorage.getItem('doe_vfo_remember_username');
+      if (savedUser) {
+        document.getElementById('login-username').value = savedUser;
+        document.getElementById('remember-username').checked = true;
+        document.getElementById('login-password').focus();
+      }
+    })();
+
+    // ── Password visibility toggle ──
+    function togglePw() {
+      var pw   = document.getElementById('login-password');
+      var icn  = document.getElementById('pw-toggle-icn');
+      var btn  = document.getElementById('pw-toggle');
+      var show = pw.type === 'password';
+      pw.type = show ? 'text' : 'password';
+      icn.className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
+      btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+      btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    }
+
+    // ── Caps Lock indicator ──
+    document.getElementById('login-password').addEventListener('keyup', function (e) {
+      var hint = document.getElementById('caps-hint');
+      var isCaps = e.getModifierState && e.getModifierState('CapsLock');
+      hint.classList.toggle('show', !!isCaps);
+    });
+
+    async function doLogin() {
+      const btn      = document.getElementById('login-btn');
+      const errEl    = document.getElementById('login-error');
+      const username = document.getElementById('login-username').value.trim();
+      const password = document.getElementById('login-password').value;
+      errEl.style.display = 'none';
+      if (!username || !password) {
+        errEl.textContent = 'Please enter your username and password.';
+        errEl.style.display = 'block';
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Logging in…';
+      try {
+        const res = await fetch('/api/login', {
+          method:  'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body:    JSON.stringify({ username, password }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.textContent = data.error || 'Login failed.';
+          errEl.style.display = 'block';
+          return;
+        }
+        if (document.getElementById('remember-username').checked) {
+          localStorage.setItem('doe_vfo_remember_username', username);
+        } else {
+          localStorage.removeItem('doe_vfo_remember_username');
+        }
+        window.location.href = '/';
+      } catch (e) {
+        errEl.textContent = 'Could not connect to server.';
+        errEl.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Log In';
+      }
+    }
+
+//Developed by: AJ Lirazan - github: aye-jaye
+  </script>
+</body>
+</html>
+
+

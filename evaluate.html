@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DOE VFO – Evaluate Application</title>
+<script>
+  // Apply saved/preferred theme before paint (matches index.html's behavior).
+  (function () {
+    var saved = localStorage.getItem('doe_vfo_theme');
+    var theme = saved || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="icon" type="image/png" href="logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  body { background: var(--bg); }
+
+  /* ---- Sticky page header ---- */
+  .eval-header {
+    position: sticky; top: 0; z-index: 50;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .eval-back {
+    display: inline-flex; align-items: center; gap: 6px;
+    color: var(--ink-soft); text-decoration: none; font-size: 13px; font-weight: 600;
+    background: none; border: none; cursor: pointer; font-family: inherit;
+  }
+  .eval-back:hover { color: var(--accent); }
+  .eval-header-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .eval-header-title h1 {
+    font-family: var(--font-display); font-size: 17px; font-weight: 800; color: var(--ink);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .eval-header-title .sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .eval-header-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .theme-toggle {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px; border-radius: 8px;
+    background: var(--navy-050); border: 1px solid var(--border); color: var(--accent);
+    cursor: pointer; font-size: 14px;
+  }
+  .theme-toggle:hover { background: var(--navy-100); }
+
+  /* ---- Layout grid ---- */
+  .eval-layout {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 20px;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 22px 24px 120px;
+    align-items: start;
+  }
+  @media (max-width: 980px) {
+    .eval-layout { grid-template-columns: 1fr; padding-bottom: 140px; }
+  }
+
+  /* ---- Section cards ---- */
+  .eval-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 18px;
+    overflow: hidden;
+  }
+  .eval-card-head {
+    display: flex; align-items: center; gap: 9px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border-soft);
+    background: var(--navy-050);
+  }
+  .eval-card-head i { color: var(--accent); font-size: 14px; }
+  .eval-card-head h2 {
+    font-family: var(--font-display); font-size: 13.5px; font-weight: 700; color: var(--accent);
+    letter-spacing: 0.01em;
+  }
+  .eval-card-body { padding: 18px; }
+
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 16px;
+  }
+  .summary-item .k {
+    font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+    color: var(--muted); margin-bottom: 4px;
+  }
+  .summary-item .v { font-size: 14px; font-weight: 700; color: var(--ink); word-break: break-word; white-space: normal; }
+  .summary-item .v.mono { font-family: var(--font-display); color: var(--accent); }
+
+  .field-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 640px) { .field-grid { grid-template-columns: 1fr; } }
+
+  .field { display: flex; flex-direction: column; gap: 6px; position: relative; }
+  .field label {
+    font-size: 11.5px; font-weight: 700; color: var(--ink-soft);
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  .field input, .field select, .field textarea {
+    padding: 9px 12px; border: 1.5px solid var(--border); border-radius: 7px;
+    font-size: 13px; font-family: inherit; background: var(--surface); color: var(--ink);
+  }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(11,45,107,0.12);
+  }
+  .field input:disabled, .field select:disabled, .field textarea:disabled {
+    background: var(--border-soft); color: var(--ink-soft); cursor: not-allowed; opacity: 1;
+  }
+  .field-readonly {
+    padding: 9px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+    background: var(--surface-2);
+    color: var(--ink);
+    min-height: 38px;
+  }
+
+  .concept-tag {
+    font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em;
+    background: var(--gold-100); color: var(--gold-700);
+    padding: 1px 7px; border-radius: 20px;
+  }
+  .readonly-tag {
+    font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em;
+    background: var(--navy-100); color: var(--accent);
+    padding: 1px 7px; border-radius: 20px;
+  }
+  .editable-tag {
+    font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em;
+    background: var(--success-bg); color: var(--success);
+    padding: 1px 7px; border-radius: 20px;
+  }
+  .concept-note {
+    font-size: 10.5px; color: var(--muted); margin-top: 2px; font-style: italic;
+  }
+
+  .ref-card { margin-bottom: 16px; }
+  .ref-empty {
+    padding: 22px 16px; text-align: center; color: var(--muted); font-size: 12px;
+  }
+  .ref-empty i { font-size: 22px; color: var(--border); display: block; margin-bottom: 8px; }
+  .ref-empty .t { font-weight: 700; color: var(--ink-soft); font-size: 12.5px; margin-bottom: 2px; }
+
+  .match-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 0; border-bottom: 1px solid var(--border-soft);
+  }
+  .match-item:last-child { border-bottom: none; }
+  .match-pct {
+    width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 800; font-family: var(--font-display);
+    color: #fff;
+  }
+  .match-pct.high { background: var(--danger-solid); }
+  .match-pct.med  { background: var(--gold-600); }
+  .match-pct.low  { background: var(--success-solid); }
+  .match-info { flex: 1; min-width: 0; }
+  .match-info .name { font-size: 12.5px; font-weight: 700; color: var(--ink); }
+  .match-info .meta { font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+  /* ── Decision buttons ── */
+.decision-toggle { display: flex; gap: 12px; margin-bottom: 8px; }
+
+.decision-opt {
+  flex: 1; padding: 16px 14px; border-radius: 10px;
+  border: 2px solid var(--border);
+  background: var(--surface); cursor: pointer; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
+  transition: border-color 0.18s, background 0.18s, box-shadow 0.18s, transform 0.15s;
+  user-select: none;
+}
+.decision-opt:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(0,0,0,0.12);
+}
+.decision-opt.approve:hover { border-color: var(--success-border); }
+.decision-opt.reject:hover  { border-color: var(--danger-border); }
+
+.decision-opt i   { font-size: 22px; transition: transform 0.15s; }
+.decision-opt:hover i { transform: scale(1.12); }
+.decision-opt .lbl { font-size: 13.5px; font-weight: 800; letter-spacing: 0.01em; }
+
+.decision-opt.approve i,   .decision-opt.approve .lbl   { color: var(--success); }
+.decision-opt.reject i,    .decision-opt.reject .lbl    { color: var(--danger); }
+
+.decision-opt.approve.selected {
+  border-color: var(--success-solid);
+  background: var(--success-solid);
+  box-shadow: 0 4px 16px rgba(30,142,90,0.35);
+  transform: translateY(-1px);
+}
+.decision-opt.reject.selected {
+  border-color: var(--danger-solid);
+  background: var(--danger-solid);
+  box-shadow: 0 4px 16px rgba(178,58,46,0.35);
+  transform: translateY(-1px);
+}
+.decision-opt.approve.selected i,
+.decision-opt.approve.selected .lbl { color: #fff; }
+.decision-opt.reject.selected i,
+.decision-opt.reject.selected .lbl  { color: #fff; }
+
+.decision-toggle.locked .decision-opt {
+  opacity: 0.5; cursor: not-allowed; pointer-events: none; transform: none;
+}
+
+  .page-state {
+    max-width: 480px; margin: 80px auto; text-align: center; padding: 0 20px;
+  }
+  .page-state i { font-size: 34px; color: var(--border); }
+  .page-state h2 { font-family: var(--font-display); font-size: 17px; color: var(--ink); margin: 12px 0 6px; }
+  .page-state p { font-size: 13px; color: var(--muted); margin-bottom: 18px; }
+
+  .action-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 12px 24px;
+    background: var(--surface);
+    border-top: 1.5px solid var(--border);
+    box-shadow: 0 -4px 16px rgba(0,0,0,0.08);
+  }
+</style>
+</head>
+<body>
+
+<!-- STICKY HEADER -->
+<div class="eval-header">
+  <a class="eval-back" href="index.html"><i class="bi bi-arrow-left"></i> Back to Queue</a>
+  <div class="eval-header-title">
+    <h1 id="eval-title">Evaluate Application</h1>
+    <div class="sub" id="eval-subtitle">Loading…</div>
+  </div>
+  <div class="eval-header-right">
+    <span class="badge" id="eval-status-badge"></span>
+    <button class="theme-toggle" id="theme-toggle" onclick="toggleTheme()" aria-label="Toggle dark mode" title="Toggle dark mode">
+      <i class="bi bi-moon-stars" id="theme-toggle-icn"></i>
+    </button>
+  </div>
+</div>
+
+<!-- LOADING STATE -->
+<div class="page-state" id="state-loading">
+  <i class="bi bi-hourglass-split"></i>
+  <h2>Loading application…</h2>
+  <p>Fetching the latest details from the queue.</p>
+</div>
+
+<!-- NOT FOUND STATE -->
+<div class="page-state hidden" id="state-notfound">
+  <i class="bi bi-search"></i>
+  <h2>Application not found</h2>
+  <p>Ticket <b id="notfound-id"></b> isn't in today's queue — it may be from an earlier day, or the link is incorrect.</p>
+  <a class="btn-primary" href="index.html">Back to Queue</a>
+</div>
+
+<!-- MAIN CONTENT (hidden until loaded) -->
+<div id="eval-content" class="hidden">
+  <div class="eval-layout">
+
+    <!-- ============ MAIN COLUMN ============ -->
+    <div class="eval-main">
+
+      <!-- Application Summary -->
+      <div class="eval-card">
+        <div class="eval-card-head"><i class="bi bi-file-earmark-text"></i><h2>Application Summary</h2></div>
+        <div class="eval-card-body">
+          <div class="summary-grid">
+            <div class="summary-item"><div class="k">Queue Number</div><div class="v mono" id="sum-id">—</div></div>
+            <div class="summary-item"><div class="k">Date Submitted</div><div class="v" id="sum-date">—</div></div>
+            <div class="summary-item"><div class="k">Current Status</div><div class="v" id="sum-status">—</div></div>
+            <div class="summary-item"><div class="k">Assigned Processor</div><div class="v" id="sum-processor">—</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Service Information -->
+      <div class="eval-card">
+        <div class="eval-card-head"><i class="bi bi-clipboard-check"></i><h2>Service Information</h2></div>
+        <div class="eval-card-body">
+          <div class="field-grid">
+            <div class="field">
+              <label>Service Requested <span class="readonly-tag">READ-ONLY</span></label>
+              <div id="f-service" class="field-readonly"></div>
+            </div>
+            <div class="field">
+              <label>Establishment Classification <span class="readonly-tag">READ-ONLY</span></label>
+              <div id="f-classification" class="field-readonly"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Business Information -->
+      <div class="eval-card">
+        <div class="eval-card-head"><i class="bi bi-building"></i><h2>Business Information</h2></div>
+        <div class="eval-card-body">
+          <div class="field-grid">
+            <div class="field">
+              <label>Business / Establishment Name <span class="readonly-tag">READ-ONLY</span></label>
+              <div id="f-business" class="field-readonly"></div>
+            </div>
+            <div class="field">
+              <label>Brand <span class="readonly-tag">READ-ONLY</span></label>
+              <div id="f-brand" class="field-readonly"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Address -->
+      <div class="eval-card">
+        <div class="eval-card-head"><i class="bi bi-geo-alt"></i><h2>Address</h2></div>
+        <div class="eval-card-body">
+          <div class="field-grid">
+            <div class="field" style="grid-column:1 / -1">
+              <label>Address <span class="readonly-tag">READ-ONLY</span></label>
+              <div id="f-address" class="field-readonly"></div>
+            </div>
+            <div class="field">
+              <label>Street <span class="readonly-tag">READ-ONLY</span></label>
+              <div id="f-street" class="field-readonly"></div>
+            </div>
+          </div>
+          <div class="concept-note" style="margin-top:8px">Still stored as one combined field — split Street/Barangay columns aren't available yet, so this saves back into that single field.</div>
+        </div>
+      </div>
+
+      <!-- Applicant / Representative -->
+      <div class="eval-card">
+        <div class="eval-card-head"><i class="bi bi-person-lines-fill"></i><h2>Applicant &amp; Representative Information</h2></div>
+        <div class="eval-card-body">
+          <div class="field-grid" style="margin-bottom:16px">
+            <div class="field"><label>Owner / Rep. Last Name <span class="readonly-tag">READ-ONLY</span></label><div id="f-owner-lname" class="field-readonly"></div></div>
+            <div class="field"><label>Owner / Rep. First Name <span class="readonly-tag">READ-ONLY</span></label><div id="f-owner-fname" class="field-readonly"></div></div>
+          </div>
+          <div class="field-grid" style="margin-bottom:16px">
+            <div class="field"><label>Visitor Last Name <span class="readonly-tag">READ-ONLY</span></label><div id="f-visitor-lname" class="field-readonly"></div></div>
+            <div class="field"><label>Visitor First Name <span class="readonly-tag">READ-ONLY</span></label><div id="f-visitor-fname" class="field-readonly"></div></div>
+          </div>
+          <div class="field-grid">
+            <div class="field"><label>Email <span class="readonly-tag">READ-ONLY</span></label><div id="f-email" class="field-readonly"></div></div>
+            <div class="field"><label>Mobile Number <span class="readonly-tag">READ-ONLY</span></label><div id="f-mobile" class="field-readonly"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Documents -->
+      <!-- <div class="eval-card">
+        <div class="eval-card-head"><i class="bi bi-folder2-open"></i><h2>Documents</h2></div>
+        <div class="eval-card-body">
+          <div class="ref-empty">
+            <i class="bi bi-hourglass-split"></i>
+            <div class="t">No document storage yet</div>
+            There's no upload/attachment backend for this system yet — this section is a placeholder for when that's added.
+          </div>
+        </div>
+      </div> -->
+
+      <!-- Evaluation -->
+      <div class="eval-card">
+        <div class="eval-card-head"><i class="bi bi-check2-square"></i><h2>Evaluation</h2></div>
+        <div class="eval-card-body">
+          <div class="field" style="margin-bottom:16px">
+            <label>Evaluated By</label>
+            <input type="text" id="f-evaluator" disabled>
+            <div class="concept-note">Set from the Processor column on the Queue List</div>
+          </div>
+            <br>
+          <label style="font-size:11.5px;font-weight:700;color:var(--ink-soft);display:block;margin-bottom:8px">Decision</label>
+          <div class="decision-toggle" id="decision-toggle">
+            <div class="decision-opt approve" data-val="1"><i class="bi bi-check-circle"></i><span class="lbl">Approve</span></div>
+            <div class="decision-opt reject" data-val="0"><i class="bi bi-x-circle"></i><span class="lbl">Reject</span></div>
+          </div>
+
+          <div class="field">
+            <label>Evaluator Remarks</label>
+            <textarea rows="4" id="f-remarks" placeholder="Enter remarks about this evaluation..."></textarea>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ============ SIDE COLUMN ============ -->
+    <aside class="eval-side">
+
+      <div class="eval-card ref-card">
+        <div class="eval-card-head"><i class="bi bi-person-vcard"></i><h2>Quick Applicant Summary</h2></div>
+        <div class="eval-card-body">
+          <div id="applicant-summary-body">
+            <div class="ref-empty"><i class="bi bi-hourglass-split"></i>Loading…</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="eval-card ref-card">
+        <div class="eval-card-head"><i class="bi bi-diagram-3"></i><h2>Related Applications</h2></div>
+        <div class="eval-card-body" id="related-body">
+          <div class="ref-empty"><i class="bi bi-hourglass-split"></i>Checking today's queue…</div>
+        </div>
+        <div style="padding:0 18px 14px"><div class="concept-note">Computed from today's queue only — not a full historical duplicate check.</div></div>
+      </div>
+
+      <div class="eval-card ref-card">
+        <div class="eval-card-head"><i class="bi bi-files"></i><h2>Related SRF Applications</h2></div>
+        <div class="eval-card-body">
+          <input type="text" id="related-srf-search"
+            placeholder="Search by ticket, service, processor..."
+            oninput="filterRelatedSRF()"
+            style="width:100%;padding:7px 10px;margin-bottom:10px;
+                   border:1.5px solid var(--border);border-radius:7px;
+                   font-size:12px;font-family:inherit;background:var(--surface);
+                   color:var(--ink);outline:none;">
+          <div id="related-srf-body" style="max-height:280px;overflow-y:auto;padding-right:2px">
+            <div class="ref-empty"><i class="bi bi-hourglass-split"></i>Loading…</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="eval-card ref-card">
+        <div class="eval-card-head"><i class="bi bi-clock-history"></i><h2>Previous Transactions</h2></div>
+        <div class="eval-card-body">
+          <div id="prev-transactions-body" style="max-height:280px;overflow-y:auto;padding-right:2px">
+            <div class="ref-empty"><i class="bi bi-hourglass-split"></i>Loading…</div>
+          </div>
+        </div>
+      </div>
+
+    <!--
+      <div class="eval-card ref-card">
+        <div class="eval-card-head"><i class="bi bi-journal-text"></i><h2>Audit Trail</h2></div>
+        <div class="eval-card-body">
+          <div class="ref-empty">
+            <i class="bi bi-hourglass-split"></i>
+            <div class="t">Needs change-log storage</div>
+            Placeholder — becomes real once field-level change logging exists on the backend.
+          </div>
+        </div>
+      </div>
+    -->
+
+    </aside>
+  </div>
+
+  <!-- STICKY ACTION BAR -->
+  <div class="action-bar">
+    <span class="status-hint" id="permission-hint"></span>
+    <button class="btn-sm" id="btn-cancel">← Back to Queue</button>
+    <a id="btn-modify-srf" href="#" target="_blank"
+      style="display:inline-flex;align-items:center;gap:6px;padding:9px 16px;
+             border-radius:8px;font-size:13px;font-weight:700;text-decoration:none;
+             border:1.5px solid var(--accent);background:var(--navy-050);color:var(--accent);">
+      <i class="bi bi-box-arrow-up-right"></i> Modify in SRF
+    </a>
+    <button class="btn-primary" id="btn-save"><i class="bi bi-send"></i> Submit Evaluation</button>
+  </div>
+
+
+<script src="js/queue.js"></script>
+<script src="js/toast.js"></script>
+<script>
+  // ── Theme toggle (mirrors index.html) ──────────────────────────────────
+  function setThemeIcon(theme) {
+    var icn = document.getElementById('theme-toggle-icn');
+    if (icn) icn.className = theme === 'dark' ? 'bi bi-sun' : 'bi bi-moon-stars';
+  }
+  function toggleTheme() {
+    var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    var next = isDark ? 'light' : 'dark';
+    if (next === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    else document.documentElement.removeAttribute('data-theme');
+    localStorage.setItem('doe_vfo_theme', next);
+    setThemeIcon(next);
+  }
+  setThemeIcon(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+
+  // ── Small local utils (this page doesn't load app.js, so kept self-contained) ──
+  function escHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  function statusLabel(s) {
+    if (s === 'waiting') return 'Waiting';
+    if (s === 'serving') return 'Serving';
+    if (s === 'done') return 'Done';
+    if (s === 'not_queued') return 'Not Queued';
+    return s || '—';
+  }
+
+  function fmtDate(raw) {
+    if (!raw) return '—';
+    try {
+      const d = new Date(String(raw).replace(' ', 'T').replace(/(\.\d+)?$/, ''));
+      if (isNaN(d)) return String(raw).slice(0, 10);
+      return d.toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' });
+    } catch(e) { return String(raw).slice(0, 10); }
+  }
+
+  let currentUser = null;
+  let entry = null;
+  const ticketId = new URLSearchParams(location.search).get('id');
+
+  async function initAuth() {
+    try {
+      const res = await fetch('/api/me');
+      if (!res.ok) { window.location.href = '/login'; return false; }
+      currentUser = await res.json();
+      return true;
+    } catch (e) {
+      window.location.href = '/login';
+      return false;
+    }
+  }
+
+  const fmt = fmtDate;
+
+  function renderRelated() {
+    const body = document.getElementById('related-body');
+    if (!entry) { body.innerHTML = ''; return; }
+    const name = (entry.bus_name || '').trim().toLowerCase();
+    if (!name) {
+      body.innerHTML = '<div class="ref-empty"><i class="bi bi-slash-circle"></i>No business name to match against.</div>';
+      return;
+    }
+    const nameTokens = name.split(/\s+/).filter(t => t.length > 2);
+    const matches = queue
+      .filter(q => q.id !== entry.id && q.bus_name)
+      .map(q => {
+        const otherName = q.bus_name.trim().toLowerCase();
+        let score = 0;
+        if (otherName === name) score = 100;
+        else {
+          const otherTokens = otherName.split(/\s+/).filter(t => t.length > 2);
+          const shared = nameTokens.filter(t => otherTokens.includes(t)).length;
+          const total = Math.max(nameTokens.length, otherTokens.length, 1);
+          score = Math.round((shared / total) * 90);
+        }
+        return { entry: q, score };
+      })
+      .filter(m => m.score >= 40)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 5);
+
+    if (!matches.length) {
+      body.innerHTML = '<div class="ref-empty"><i class="bi bi-check2"></i>No similar business names found in today\'s queue.</div>';
+      return;
+    }
+    body.innerHTML = matches.map(m => {
+      const cls = m.score >= 80 ? 'high' : (m.score >= 60 ? 'med' : 'low');
+      return `<div class="match-item">
+        <div class="match-pct ${cls}">${m.score}%</div>
+        <div class="match-info">
+          <div class="name">${escHtml(m.entry.bus_name)}</div>
+          <div class="meta">Ticket ${m.entry.id} · ${statusLabel(m.entry.status)}</div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function applyPermissions() {
+    const staffUnlocked = sessionStorage.getItem('doe-staff-unlocked') === '1';
+    const isSuper = currentUser && currentUser.is_superuser;
+    const isAssigned = currentUser && entry.staff_initials &&
+      currentUser.username.toLowerCase() === entry.staff_initials.toLowerCase();
+    const canModify = staffUnlocked || isSuper || isAssigned;
+
+    const hint = document.getElementById('permission-hint');
+    const saveBtn = document.getElementById('btn-save');
+    const remarksEl = document.getElementById('f-remarks');
+    const toggleEl = document.getElementById('decision-toggle');
+    const srfLink = document.getElementById('btn-modify-srf');
+
+    // "Modify in SRF" is only for the assigned processor, superusers, or unlocked staff
+    if (srfLink) srfLink.style.display = canModify ? 'inline-flex' : 'none';
+
+    const alreadyDecided = entry.accepted != null;
+
+    if (!canModify) {
+      hint.innerHTML = '<i class="bi bi-lock"></i> <em>View only — you don\'t have permission to evaluate this application.</em>';
+      saveBtn.disabled = true;
+      remarksEl.disabled = true;
+      toggleEl.classList.add('locked');
+    } else if (alreadyDecided) {
+      hint.innerHTML = '<em><i class="bi bi-check2-circle"></i> Decision already submitted</em>';
+      saveBtn.disabled = true;
+      toggleEl.classList.add('locked');
+    //*} else if (entry.status === 'done') {
+     // hint.innerHTML = '<i class="bi bi-check2-circle"></i> This ticket is already marked done.';
+     // saveBtn.disabled = true;
+     // toggleEl.classList.add('locked');
+    } else {
+      hint.textContent = '';
+    }
+  }
+
+  function populate() {
+    document.getElementById('eval-title').textContent = 'Evaluate Application — Ticket ' + entry.id;
+    document.getElementById('eval-subtitle').textContent =
+      (entry.bus_name || 'No business name') + (entry.service_description ? ' · ' + entry.service_description : '');
+    const badge = document.getElementById('eval-status-badge');
+    if (entry.status === 'done' && entry.accepted != null) {
+      if (entry.accepted == 1) {
+        badge.className = 'badge badge-done';
+        badge.style.background = 'var(--success-bg)';
+        badge.style.color = 'var(--success)';
+        badge.textContent = 'Accepted';
+      } else {
+        badge.className = 'badge badge-done';
+        badge.style.background = 'var(--danger-bg)';
+        badge.style.color = 'var(--danger)';
+        badge.textContent = 'Rejected';
+      }
+    } else {
+      badge.className = 'badge badge-' + entry.status;
+      badge.textContent = statusLabel(entry.status);
+    }
+
+    document.getElementById('sum-id').textContent = entry.id;
+    document.getElementById('sum-date').textContent = fmtDate(entry.date_log);
+    document.getElementById('sum-status').innerHTML = entry.status === 'done' && entry.accepted == 1
+      ? `<span class="badge badge-done" style="background:var(--success-bg);color:var(--success)">Accepted</span>`
+      : entry.status === 'done' && entry.accepted == 0
+      ? `<span class="badge badge-done" style="background:var(--danger-bg);color:var(--danger)">Rejected</span>`
+      : `<span class="badge badge-${entry.status}">${statusLabel(entry.status)}</span>`;
+    document.getElementById('sum-processor').textContent = entry.staff_initials || '—';
+
+    // Read-only field display — source of truth is the external SRF system
+    document.getElementById('f-service').textContent        = entry.service_description || '—';
+    document.getElementById('f-classification').textContent = entry.classification || '—';
+    document.getElementById('f-business').textContent       = entry.bus_name || '—';
+    document.getElementById('f-brand').textContent           = entry.brand || '—';
+    document.getElementById('f-address').textContent         = entry.addr_txt || '—';
+    document.getElementById('f-street').textContent          = entry.addr_street || '—';
+    document.getElementById('f-owner-fname').textContent     = entry.owner_fname || '—';
+    document.getElementById('f-owner-lname').textContent     = entry.owner_lname || '—';
+    document.getElementById('f-visitor-fname').textContent   = entry.visitor_fname || '—';
+    document.getElementById('f-visitor-lname').textContent   = entry.visitor_lname || '—';
+    document.getElementById('f-email').textContent           = entry.email || '—';
+    document.getElementById('f-mobile').textContent          = entry.mobile || '—';
+    document.getElementById('f-evaluator').value = entry.staff_initials || 'Unassigned';
+    document.getElementById('f-remarks').textContent = entry.notes || '';
+
+    // "Modify in SRF" link — opens the external source-of-truth system
+    const srf = document.getElementById('btn-modify-srf');
+    if (srf) srf.href = `https://192.168.5.13/srf/${entry.id}/evaluate/`;
+
+    // Restore previously selected decision from DB
+    if (entry.accepted != null) {
+      const val = entry.accepted == 1 ? '1' : '0';
+      const opt = document.querySelector(`.decision-opt[data-val="${val}"]`);
+      if (opt) {
+        opt.classList.add('selected');
+        const hint = document.getElementById('decision-hint');
+        if (hint) {
+          const isApprove = val === '1';
+          hint.className   = 'decision-hint ' + (isApprove ? 'approve' : 'reject');
+          hint.innerHTML   = isApprove
+            ? '<i class="bi bi-check-circle-fill"></i> This application will be marked as <strong>APPROVED</strong>.'
+            : '<i class="bi bi-x-circle-fill"></i> This application will be marked as <strong>REJECTED</strong>.';
+          hint.style.display = 'flex';
+        }
+      }
+    }
+    
+
+    renderRelated();
+    applyPermissions();
+
+    document.getElementById('state-loading').classList.add('hidden');
+    document.getElementById('eval-content').classList.remove('hidden');
+  }
+
+  function showNotFound() {
+    document.getElementById('notfound-id').textContent = ticketId || '(missing)';
+    document.getElementById('state-loading').classList.add('hidden');
+    document.getElementById('state-notfound').classList.remove('hidden');
+  }
+
+  // ── Decision toggle ──
+  document.getElementById('decision-toggle').addEventListener('click', function (e) {
+    const opt = e.target.closest('.decision-opt');
+    if (!opt || opt.parentElement.classList.contains('locked')) return;
+    const wasSelected = opt.classList.contains('selected');
+    document.querySelectorAll('.decision-opt').forEach(o => o.classList.remove('selected'));
+    const hint = document.getElementById('decision-hint');
+    if (wasSelected) {
+      hint.style.display = 'none';
+      return;
+    }
+    opt.classList.add('selected');
+    const isApprove = opt.dataset.val === '1';
+    hint.className   = 'decision-hint ' + (isApprove ? 'approve' : 'reject');
+    hint.innerHTML   = isApprove
+      ? '<i class="bi bi-check-circle-fill"></i> This application will be marked as <strong>APPROVED</strong>.'
+      : '<i class="bi bi-x-circle-fill"></i> This application will be marked as <strong>REJECTED</strong>.';
+    hint.style.display = 'flex';
+  });
+
+  // ── Cancel ──
+  document.getElementById('btn-cancel').addEventListener('click', function () {
+    const remarksNow = document.getElementById('f-remarks').value.trim();
+    const original = (entry && entry.notes) || '';
+    if (remarksNow && !original.includes(remarksNow)) {
+      if (!confirm('Discard unsaved remarks?')) return;
+    }
+    window.location.href = 'index.html';
+  });
+
+  // ── Save Changes: editable details (/details) + remarks (/notes) ──
+  document.getElementById('btn-save').addEventListener('click', async function () {
+    const remarks  = document.getElementById('f-remarks').value.trim();
+    const selected = document.querySelector('.decision-opt.selected');
+    const decision = selected ? parseInt(selected.dataset.val) : null;
+
+    // Decision is required before submitting
+    if (decision === null) {
+      showToast('Please select Approve or Reject before submitting.', 'error');
+      return;
+    }
+
+    const btn = document.getElementById('btn-save');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Submitting…';
+
+    try {
+      // Submit decision (marks done + saves remarks)
+      const doneRes = await fetch(`/api/queue/${entry.id}/done`, {
+        method:  'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ accepted: decision, remarks: remarks || '' }),
+      });
+      if (!doneRes.ok) {
+        const err = await doneRes.json().catch(() => ({}));
+        throw new Error(err.error || 'Could not submit evaluation.');
+      }
+
+      showToast(decision === 1 ? 'Application approved and saved.' : 'Application rejected and saved.', 'success');
+      setTimeout(function () { window.location.href = '/'; }, 1000);
+    } catch (e) {
+      showToast(e.message || 'Could not submit evaluation.', 'error');
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-send"></i> Submit Evaluation';
+    }
+  });
+
+
+  // ── Render sidebar sections ──────────────────────────────────────────────
+
+  function renderApplicantSummary(s) {
+    const el = document.getElementById('applicant-summary-body');
+    if (!s || s.total_visits === 0) {
+      el.innerHTML = '<div class="ref-empty"><i class="bi bi-slash-circle"></i>No history found.</div>';
+      return;
+    }
+    const fmt = raw => raw ? new Date(String(raw).replace(' ','T'))
+      .toLocaleDateString([], {month:'long', day:'numeric', year:'numeric'}) : '—';
+    el.innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:4px 0">
+        <div><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:3px">Total Visits</div>
+          <div style="font-size:20px;font-weight:800;color:var(--accent)">${s.total_visits}</div></div>
+        <div><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:3px">First Visit</div>
+          <div style="font-size:13px;font-weight:600;color:var(--ink)">${fmt(s.first_visit)}</div></div>
+        <div><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:3px">Approved</div>
+          <div style="font-size:16px;font-weight:800;color:var(--success)">${s.approved || 0}</div></div>
+        <div><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:3px">Rejected</div>
+          <div style="font-size:16px;font-weight:800;color:var(--danger)">${s.rejected || 0}</div></div>
+        <div><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:3px">Pending</div>
+          <div style="font-size:16px;font-weight:800;color:var(--muted)">${s.pending || 0}</div></div>
+        <div><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:3px">Last Visit</div>
+          <div style="font-size:13px;font-weight:600;color:var(--ink)">${fmt(s.last_visit)}</div></div>
+      </div>`;
+  }
+
+  let _relatedSRFRows = [];
+
+  function renderRelatedSRF(rows, targetEl, isMaster = false) {
+    const el = document.getElementById(targetEl);
+    if (!rows || !rows.length) {
+      el.innerHTML = '<div class="ref-empty"><i class="bi bi-check2"></i>No other transactions found.</div>';
+      return;
+    }
+    if (isMaster) _relatedSRFRows = rows;
+    el.innerHTML = rows.map(r => {
+      const accepted = r.accepted == 1
+        ? `<span style="font-size:10px;font-weight:700;background:var(--success-bg);color:var(--success);border-radius:4px;padding:1px 6px">Accepted</span>`
+        : r.accepted == 0
+        ? `<span style="font-size:10px;font-weight:700;background:var(--danger-bg);color:var(--danger);border-radius:4px;padding:1px 6px">Rejected</span>`
+        : `<span style="font-size:10px;font-weight:700;background:var(--navy-050);color:var(--muted);border-radius:4px;padding:1px 6px">Pending</span>`;
+      const d = r.date_log ? (() => {
+        try {
+          const dt = new Date(String(r.date_log).replace(' ','T').replace(/(\.\d+)?$/,''));
+          return isNaN(dt) ? String(r.date_log).slice(0,10) : dt.toLocaleDateString([],{month:'long',day:'numeric',year:'numeric'});
+        } catch(e) { return String(r.date_log).slice(0,10); }
+      })() : '—';
+      const sn = r.doc_sn_id
+        ? `<span style="font-size:10px;font-weight:700;background:var(--navy-050);color:var(--accent);border-radius:4px;padding:1px 6px;margin-left:2px">SN: ${escHtml(String(r.doc_sn_id))}</span>`
+        : '';
+      return `<div style="padding:9px 0;border-bottom:1px solid var(--border-soft)">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;flex-wrap:wrap">
+          <a href="/evaluate?id=${r.id}" style="font-size:12.5px;font-weight:700;color:var(--accent);text-decoration:none">#${r.id}</a>
+          ${accepted}
+          ${sn}
+          <span style="margin-left:auto;font-size:11px;color:var(--muted)">${d}</span>
+        </div>
+        <div style="font-size:11.5px;color:var(--ink-soft)">${escHtml(r.service || '—')}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px">Processor: ${escHtml(r.processor || '—')}</div>
+        ${r.notes ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;font-style:italic">${escHtml(r.notes)}</div>` : ''}
+      </div>`;
+    }).join('');
+  }
+
+  function filterRelatedSRF() {
+    const q = (document.getElementById('related-srf-search').value || '').toLowerCase().trim();
+    if (!q) { renderRelatedSRF(_relatedSRFRows, 'related-srf-body'); return; }
+    const filtered = _relatedSRFRows.filter(r =>
+      String(r.id).includes(q) ||
+      (r.service    || '').toLowerCase().includes(q) ||
+      (r.processor  || '').toLowerCase().includes(q) ||
+      (r.doc_sn_id  ? String(r.doc_sn_id).includes(q) : false) ||
+      (r.notes      || '').toLowerCase().includes(q)
+    );
+    renderRelatedSRF(filtered, 'related-srf-body');
+  }
+
+  async function loadSidebar() {
+    try {
+      const [summaryRes, relatedRes] = await Promise.all([
+        fetch(`/api/queue/${entry.id}/applicant-summary`),
+        fetch(`/api/queue/${entry.id}/related`),
+      ]);
+      const summary = await summaryRes.json();
+      const related = await relatedRes.json();
+
+      renderApplicantSummary(summary);
+
+      // Split related into SRF (all time) and previous (done only)
+      renderRelatedSRF(related, 'related-srf-body', true);  // isMaster=true → saves to _relatedSRFRows
+      const prev = related.filter(r => r.status === 'done');
+      renderRelatedSRF(prev, 'prev-transactions-body', false);
+    } catch(e) {
+      console.error('Sidebar load failed', e);
+    }
+  }
+
+  // ── Boot ──
+  (async function () {
+    const ok = await initAuth();
+    if (!ok) return;
+    if (!ticketId) { showNotFound(); return; }
+
+    await loadState();
+    entry = queue.find(q => String(q.id) === String(ticketId));
+
+    // Not in today's queue — could still be a real ticket from another day
+    // (e.g. reached via a Related SRF Applications link). Fall back to the
+    // single-ticket endpoint, which isn't restricted to today.
+    if (!entry) {
+      try {
+        const res = await fetch(`/api/queue/${ticketId}`);
+        if (res.ok) entry = await res.json();
+      } catch (e) { /* fall through to not-found below */ }
+    }
+    if (!entry) { showNotFound(); return; }
+
+    populate();
+    loadSidebar(); // load sidebar async — doesn't block main content
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DOE VFO – Queue Display</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root{
+      --navy-900:#071B3F; --navy-800:#0B2D6B; --navy-700:#123B85; --navy-600:#1B4BA0;
+      --navy-100:#E9EEFA; --navy-050:#F4F7FD;
+      --gold-600:#D9A227; --gold-500:#E8B23C; --gold-100:#FBF0D6;
+      --ink:#16213E; --muted:#8288A3; --border:#E2E6F0;
+      --font-display:'Plus Jakarta Sans','Segoe UI',Arial,sans-serif;
+      --font-body:'Inter','Segoe UI',Arial,sans-serif;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #EEF1FA;
+      color: var(--ink);
+      font-family: var(--font-body);
+    }
+
+    .root {
+      display: grid;
+      grid-template-rows: 11vh 1fr 4.5vh;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* ── Header ── */
+    .header {
+      position: relative;
+      background:
+        radial-gradient(circle at 96% -60%, rgba(232,178,60,0.22) 0%, rgba(232,178,60,0) 55%),
+        linear-gradient(120deg, var(--navy-900) 0%, var(--navy-800) 55%, var(--navy-700) 100%);
+      border-bottom: 4px solid var(--gold-500);
+      padding: 0 2.2vw;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 4px 18px rgba(7,27,63,0.18);
+      overflow: hidden;
+    }
+    .header::before {
+      content: '';
+      position: absolute; inset: 0; pointer-events: none;
+      opacity: 0.12;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'%3E%3Cg fill='none' stroke='%23FFD874' stroke-width='1.5'%3E%3Ccircle cx='100' cy='100' r='76'/%3E%3Cpath d='M100 6 L100 194 M6 100 L194 100 M28 28 L172 172 M172 28 L28 172'/%3E%3C/g%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: 102% -30%;
+      background-size: 420px 420px;
+    }
+    .header-brand {
+      display: flex;
+      align-items: center;
+      gap: 1.1vw;
+      position: relative;
+    }
+    .header-logo {
+      height: 6.6vh;
+      width: 6.6vh;
+      object-fit: contain;
+      background: #fff;
+      border-radius: 12px;
+      padding: 0.5vh;
+      flex-shrink: 0;
+    }
+    .header-text { color: #fff; line-height: 1.3; }
+    .header-eyebrow {
+      font-size: clamp(9px, 0.85vw, 13px);
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--gold-500);
+      font-weight: 700;
+    }
+    .header-org {
+      font-family: var(--font-display);
+      font-size: clamp(13px, 1.5vw, 22px);
+      font-weight: 800;
+    }
+    .header-right {
+      position: relative;
+      text-align: right;
+      color: #fff;
+    }
+    .header .clock {
+      font-family: var(--font-display);
+      font-size: clamp(22px, 2.9vw, 44px);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 1px;
+      line-height: 1.05;
+    }
+    .header .date {
+      font-size: clamp(10px, 1vw, 15px);
+      color: rgba(255,255,255,0.75);
+      font-weight: 600;
+      margin-top: 2px;
+    }
+
+    /* ── Main ── */
+    .main {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      overflow: hidden;
+      background: #EEF1FA;
+    }
+
+    /* ── NOW SERVING (left) ── */
+    .now-serving {
+      position: relative;
+      background:
+        radial-gradient(circle at 100% 0%, rgba(232,178,60,0.10) 0%, rgba(232,178,60,0) 55%),
+        linear-gradient(165deg, #ffffff 0%, #ffffff 70%, var(--navy-050) 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-right: 2px solid #dde0f0;
+      text-align: center;
+      padding: 2vh 3vw;
+      overflow: hidden;
+    }
+    .ns-label {
+      font-size: clamp(11px, 1.3vw, 20px);
+      font-weight: 700;
+      letter-spacing: 6px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 1.6vh;
+    }
+    .ns-ticket {
+      font-family: var(--font-display);
+      font-size: clamp(64px, 12.5vw, 168px);
+      font-weight: 800;
+      color: var(--navy-800);
+      line-height: 1;
+      letter-spacing: -2px;
+      text-shadow: 0 6px 28px rgba(11,45,107,0.18);
+      margin-bottom: 1.6vh;
+      animation: pulse 2.5s ease-in-out infinite;
+    }
+    .ns-staff {
+      display: inline-block;
+      font-size: clamp(15px, 2vw, 30px);
+      font-weight: 700;
+      color: #fff;
+      background: linear-gradient(120deg, var(--navy-800), var(--navy-700));
+      padding: 0.6vh 2vw;
+      border-radius: 100px;
+      margin-bottom: 1vh;
+      box-shadow: 0 4px 14px rgba(11,45,107,0.22);
+    }
+    .ns-name {
+      font-size: clamp(12px, 1.3vw, 20px);
+      color: var(--muted);
+      max-width: 90%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ns-empty {
+      font-size: clamp(16px, 1.8vw, 28px);
+      color: #c3c7dc;
+      letter-spacing: 2px;
+      font-weight: 600;
+    }
+
+    /* ── Right panel ── */
+    .right-panel {
+      display: grid;
+      grid-template-rows: 1fr auto;
+      overflow: hidden;
+      background: #EEF1FA;
+    }
+
+    /* ── Active Windows ── */
+    .windows-section {
+      padding: 1.8vh 1.8vw;
+      border-bottom: 2px solid #dde0f0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      background: #F7F8FD;
+    }
+    .section-title {
+      font-family: var(--font-display);
+      font-size: clamp(9px, 0.85vw, 13px);
+      font-weight: 700;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      color: var(--navy-700);
+      margin-bottom: 1.2vh;
+      flex-shrink: 0;
+    }
+    .window-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-auto-rows:1fr;
+      gap: 0.7vh 0.7vw;
+      overflow: hidden;
+    }
+    .window-card {
+      background: #fff;
+      border: 1.5px solid #dde0f0;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0.3vh 0.4vw;
+      text-align: center;
+      transition: all 0.3s;
+      min-height: 0;
+      box-shadow: 0 1px 4px rgba(11,45,107,0.05);
+    }
+    .window-card.active {
+      background: linear-gradient(165deg, #fff, var(--navy-100));
+      border-color: var(--gold-500);
+      box-shadow: 0 3px 14px rgba(11,45,107,0.16), 0 0 0 2px var(--gold-100);
+    }
+    .wc-initials {
+      font-size: clamp(10px, 1.05vw, 17px);
+      font-weight: 800;
+      color: #b7bad0;
+      line-height: 1;
+    }
+    .window-card.active .wc-initials { color: var(--navy-800); }
+    .wc-ticket {
+      font-family: var(--font-display);
+      font-size: clamp(10px, 1.1vw, 18px);
+      font-weight: 800;
+      color: var(--navy-800);
+      line-height: 1.2;
+      margin-top: 2px;
+    }
+    .wc-status {
+      font-size: clamp(7px, 0.65vw, 10px);
+      color: #bbb;
+      margin-top: 2px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .window-card.active .wc-status { color: var(--gold-600); }
+
+    /* ── Next in Queue ── */
+    .next-section {
+      padding: 1.4vh 1.8vw;
+      background: #fff;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      border-top: 1px solid #dde0f0;
+      max-height: 32vh;
+    }
+    .next-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55vh;
+      margin-top: 0.8vh;
+      overflow: hidden;
+    }
+    .next-item {
+      display: flex;
+      align-items: center;
+      gap: 1vw;
+      background: #F7F8FD;
+      border: 1px solid #e4e6f2;
+      border-radius: 9px;
+      padding: 0.6vh 1.2vw;
+      flex-shrink: 0;
+    }
+    .next-num {
+      font-size: clamp(9px, 0.75vw, 12px);
+      color: #ccc;
+      width: 1.2vw;
+      font-weight: 700;
+    }
+    .next-ticket {
+      font-family: var(--font-display);
+      font-size: clamp(13px, 1.5vw, 24px);
+      font-weight: 800;
+      color: var(--navy-700);
+      min-width: 7vw;
+    }
+    .next-name {
+      font-size: clamp(10px, 0.85vw, 14px);
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .no-next {
+      font-size: clamp(10px, 0.85vw, 13px);
+      color: #ccc;
+      text-align: center;
+      padding: 1vh 0;
+    }
+
+    /* ── Footer ── */
+    .footer {
+      background: var(--navy-900);
+      padding: 0 3vw;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+    .footer-ticker {
+      font-size: clamp(9px, 0.78vw, 12px);
+      color: rgba(255,255,255,0.55);
+      white-space: nowrap;
+      overflow: hidden;
+      flex: 1;
+      margin-right: 2vw;
+    }
+    .footer-ticker span {
+      display: inline-block;
+      padding-left: 100%;
+      animation: ticker 26s linear infinite;
+    }
+    .stats-row { display: flex; gap: 2vw; flex-shrink: 0; }
+    .stat {
+      font-size: clamp(9px, 0.75vw, 11px);
+      color: rgba(255,255,255,0.6);
+    }
+    .stat b { color: var(--gold-500); font-weight: 700; }
+
+    .ns-counter {
+      margin-top: 1.2vh;
+      font-size: clamp(10px, 0.9vw, 14px);
+      color: #aaa;
+      letter-spacing: 2px;
+      font-weight: 600;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.72; }
+    }
+    @keyframes ticker {
+      0%   { transform: translateX(0); }
+      100% { transform: translateX(-100%); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="root">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-brand">
+      <img class="header-logo" src="logo.png" alt="DOE-VFO Logo" onerror="this.style.display='none'">
+      <div class="header-text">
+        <div class="header-eyebrow">Republic of the Philippines</div>
+        <div class="header-org">Department of Energy — Visayas Field Office</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="clock" id="clock">00:00:00</div>
+      <div class="date" id="date">—</div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="now-serving" id="now-serving" aria-live="polite">
+      <div class="ns-empty">Loading...</div>
+    </div>
+    <div class="right-panel">
+      <div class="windows-section">
+        <div class="section-title">Processors</div>
+        <div class="window-grid" id="window-grid" aria-live="polite"></div>
+      </div>
+      <div class="next-section">
+        <div class="section-title">Next in Queue</div>
+        <div class="next-list" id="next-list" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <div class="footer-ticker"><span id="ticker-text">Please keep your ticket ready and proceed to the assigned window once your number is called.</span></div>
+    <div class="stats-row">
+      <div class="stat">Waiting: <b id="f-waiting">0</b></div>
+      <div class="stat">Serving: <b id="f-serving">0</b></div>
+      <div class="stat">Done Today: <b id="f-done">0</b></div>
+    </div>
+  </div>
+
+</div>
+<script>
+  // ── Clock & Date ─────────────────────────────────────────
+  function updateClock() {
+    var now = new Date();
+    document.getElementById('clock').textContent =
+      now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    document.getElementById('date').textContent =
+      now.toLocaleDateString([], { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  }
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  // ── Now Serving rotation state ───────────────────────────
+  var _nsIndex = 0;
+  var _nsTotal = 0;
+
+  // ── Fetch & Render ───────────────────────────────────────
+  async function refresh() {
+    try {
+      const [qRes, sRes] = await Promise.all([
+        fetch('/api/queue'),
+        fetch('/api/staff'),
+      ]);
+      const { queue } = await qRes.json();
+      const staffList  = await sRes.json();
+      console.log(staffList);
+      const serving = queue.filter(function(q) { return q.status === 'serving'; });
+      const waiting = queue.filter(function(q) { return q.status === 'waiting'; });
+      const done    = queue.filter(function(q) { return q.status === 'done'; });
+      renderNowServing(serving);
+      renderWindows(staffList, serving);
+      renderNext(waiting);
+      document.getElementById('f-waiting').textContent = waiting.length;
+      document.getElementById('f-serving').textContent = serving.length;
+      document.getElementById('f-done').textContent    = done.length;
+    } catch (e) { console.warn('Refresh failed', e); }
+  }
+
+  function renderNowServing(serving) {
+    var el = document.getElementById('now-serving');
+    if (!serving.length) {
+      el.innerHTML = '<div class="ns-empty">No client is currently being served</div>';
+      _nsTotal = 0;
+      return;
+    }
+    if (serving.length !== _nsTotal) { _nsIndex = 0; _nsTotal = serving.length; }
+    var entry = serving[_nsIndex % serving.length];
+    console.log('Now Serving:', entry);
+    var counter = serving.length > 1
+      ? '<div class="ns-counter">' + ((_nsIndex % serving.length) + 1) + ' / ' + serving.length + '</div>'
+      : '';
+    el.innerHTML =
+      '<div class="ns-label">Now Processing</div>' +
+      '<div class="ns-ticket">' + entry.id + '</div>' + 
+      '<div class="next-name">' + (entry.bus_name || '—') + '</div>' + '<br>' +
+      '<div class="ns-staff">Proceed to ' + entry.staff_initials.toUpperCase() + '</div>' +
+      '<div class="ns-name">' + (entry.visitor || '') + '</div>' +
+      counter;
+    _nsIndex++;
+  }
+
+  function renderWindows(staffList, serving) {
+    document.getElementById('window-grid').innerHTML = staffList
+      .filter(function(s) { return !s.is_absent; })
+      .map(function(s) {
+        var cur = serving.find(q => q.staff_initials === s.username)
+        var inner = cur
+          ? '<div class="wc-ticket">' + cur.id + '</div><div class="wc-status">Serving</div>'
+          : '<div class="wc-status" style="margin-top:4px">Available</div>';
+        return '<div class="window-card ' + (cur ? 'active' : '') + '">' +
+               '<div class="wc-initials">' + s.username.toUpperCase().replace("DOE.", "") + '</div>' +
+               inner + '</div>';
+      }).join('');
+  }
+
+  function renderNext(waiting) {
+    var el = document.getElementById('next-list');
+    var next5 = waiting.slice(0, 5);
+    if (!next5.length) {
+      el.innerHTML = '<div class="no-next">No clients waiting</div>';
+      return;
+    }
+    el.innerHTML = next5.map(function(q, i) {
+      return '<div class="next-item">' +
+             '<div class="next-num">' + (i + 1) + '</div>' +
+             '<div class="next-ticket">' + q.id + '</div>' +
+             '<div class="next-name">' + (q.visitor || '—') + '</div>' +
+             '<div class="next-name">' + (q.bus_name || '—') + '</div>' +
+             '</div>';
+    }).join('');
+  }
+
+  refresh();
+  setInterval(refresh, 4000);
+</script>
+</body>
+</html>
