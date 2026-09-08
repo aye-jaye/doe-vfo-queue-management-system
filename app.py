@@ -460,7 +460,8 @@ def related_applications(ticket_id):
 @app.route('/api/config', methods=['GET'])
 def get_config():
     return jsonify({
-        'staff_pin': os.environ.get('STAFF_PIN', '')
+        'staff_pin':   os.environ.get('STAFF_PIN', ''),
+        'tracker_pin': os.environ.get('TRACKER_PIN', '')
     })
 
 
@@ -772,6 +773,7 @@ def serve_ticket(ticket):
                 "SELECT COUNT(*) AS cnt FROM srf_servicerequest "
                 "WHERE status = 'serving'"
             )
+            serving_count = cur.fetchone()['cnt']
             cur.execute(
                 "SELECT accepted FROM srf_servicerequest WHERE id=%s", (ticket,)
             )
@@ -779,7 +781,7 @@ def serve_ticket(ticket):
             if row and row['accepted'] is not None:
                 return jsonify({'error': 'This ticket already has a decision and is considered done.'}), 400
             
-            serving_count = cur.fetchone()['cnt']
+    
 
             if serving_count >= 100:
                 return jsonify({'error': 'Maximum of 100 clients being served at a time.'}), 400
@@ -1077,14 +1079,44 @@ def tracker_processors():
                 GROUP BY ua.id, ua.username
                 ORDER BY total DESC
             """, (date_from, date_to))
-            return jsonify(cur.fetchall())
+            processors = cur.fetchall()
+
+            # Per-processor, per-service counts — used to build a breakdown column
+            cur.execute(f"""
+                SELECT
+                    ua.username                              AS processor,
+                    COALESCE(pf.description, 'Unspecified')  AS service,
+                    COUNT(*)                                 AS cnt
+                FROM srf_servicerequest q
+                LEFT JOIN auth_user ua ON ua.id = q.served_by_id
+                LEFT JOIN process_flow_service pf ON pf.id = q.service_availed_id
+                WHERE DATE(q.date_log) BETWEEN %s AND %s
+                AND pf.division = 'eimd'
+                AND q.served_by_id IS NOT NULL
+                {decision_clause}
+                GROUP BY ua.id, ua.username, pf.id, pf.description
+                ORDER BY ua.username, cnt DESC
+            """, (date_from, date_to))
+            service_rows = cur.fetchall()
+
+            services_by_processor = {}
+            for row in service_rows:
+                services_by_processor.setdefault(row['processor'], []).append({
+                    'service': row['service'],
+                    'count':   row['cnt'],
+                })
+
+            for p in processors:
+                p['services'] = services_by_processor.get(p['processor'], [])
+
+            return jsonify(processors)
     finally:
         conn.close()
 
 # ── RUN ────────────────────────────────────────────────────────────────────────
 
 if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=5001)
+    # app.run(debug=True, host='0.0.0.0', port=5001) #comment this line when using waitress
     # Windows — increase waitress threads
-    #from waitress import serve
-    #serve(app, host='0.0.0.0', port=5001, threads=16)
+    from waitress import serve
+    serve(app, host='0.0.0.0', port=5001, threads=16)

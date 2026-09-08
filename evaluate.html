@@ -610,6 +610,7 @@
     } else if (alreadyDecided) {
       hint.innerHTML = '<em><i class="bi bi-check2-circle"></i> Decision already submitted</em>';
       saveBtn.disabled = true;
+      remarksEl.disabled = true;
       toggleEl.classList.add('locked');
     //*} else if (entry.status === 'done') {
      // hint.innerHTML = '<i class="bi bi-check2-circle"></i> This ticket is already marked done.';
@@ -785,16 +786,12 @@
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:4px 0">
         <div><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:3px">Total Visits</div>
           <div style="font-size:20px;font-weight:800;color:var(--accent)">${s.total_visits}</div></div>
-        <div><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:3px">First Visit</div>
-          <div style="font-size:13px;font-weight:600;color:var(--ink)">${fmt(s.first_visit)}</div></div>
         <div><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:3px">Approved</div>
           <div style="font-size:16px;font-weight:800;color:var(--success)">${s.approved || 0}</div></div>
         <div><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:3px">Rejected</div>
           <div style="font-size:16px;font-weight:800;color:var(--danger)">${s.rejected || 0}</div></div>
         <div><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:3px">Pending</div>
           <div style="font-size:16px;font-weight:800;color:var(--muted)">${s.pending || 0}</div></div>
-        <div><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:3px">Last Visit</div>
-          <div style="font-size:13px;font-weight:600;color:var(--ink)">${fmt(s.last_visit)}</div></div>
       </div>`;
   }
 

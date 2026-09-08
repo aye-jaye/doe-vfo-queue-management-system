@@ -2,3 +2,6 @@ flask
 pymysql
 python-dotenv
 flask-cors
+passlib
+dbutils 
+waitress

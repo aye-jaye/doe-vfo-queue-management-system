@@ -28,7 +28,9 @@ async function initCurrentUser() {
 
 async function doLogout() {
   staffUnlocked = false;
+  trackerUnlocked = false;
   sessionStorage.removeItem('doe-staff-unlocked');
+  sessionStorage.removeItem('doe-tracker-unlocked');
   await fetch('/api/logout', { method: 'POST' });
   window.location.href = '/login';
 }
@@ -38,6 +40,7 @@ document.addEventListener('DOMContentLoaded', async function () {
   const cfgRes = await fetch('/api/config');
   const cfg    = await cfgRes.json();
   window._STAFF_PIN = cfg.staff_pin;
+  window._TRACKER_PIN = cfg.tracker_pin;
   await loadState();           // fetch from server (localStorage not used)
   renderQueue();   
   renderServing();  
@@ -46,7 +49,9 @@ document.addEventListener('DOMContentLoaded', async function () {
   // Restore last active tab + staff unlock (survives F5)
   const savedTab      = sessionStorage.getItem('doe-active-tab') || 'queue';
   const savedUnlocked = sessionStorage.getItem('doe-staff-unlocked') === '1';
+  const savedTrackerUnlocked = sessionStorage.getItem('doe-tracker-unlocked') === '1';
   if (savedUnlocked) staffUnlocked = true;
+  if (savedTrackerUnlocked) trackerUnlocked = true;
   _restoreTab(savedTab);
 
   // Initialize CSM language defaults immediately
@@ -184,9 +189,33 @@ function showTab(tab) {
 
 // ─── PIN ─────────────────────────────────────────────────────────────────────
 
-let staffUnlocked = false;
+let staffUnlocked   = false;
+let trackerUnlocked = false;
+let _pendingPinTab   = 'staff';
 
-function openPinModal() {
+const PIN_LABELS = {
+  staff:   { title: 'Staff Access',   subtitle: 'Enter the staff PIN to continue.' },
+  tracker: { title: 'Tracker Access', subtitle: 'Enter the tracker PIN to continue.' },
+};
+
+function showTab(tab) {
+  if (tab === 'staff' && window._STAFF_PIN && !staffUnlocked) {
+    openPinModal('staff');
+    return;
+  }
+  if (tab === 'tracker' && window._TRACKER_PIN && !trackerUnlocked) {
+    openPinModal('tracker');
+    return;
+  }
+  sessionStorage.setItem('doe-active-tab', tab);
+  _restoreTab(tab);
+}
+
+function openPinModal(targetTab) {
+  _pendingPinTab = targetTab || 'staff';
+  const labels = PIN_LABELS[_pendingPinTab] || PIN_LABELS.staff;
+  document.getElementById('pin-modal-title').textContent    = labels.title;
+  document.getElementById('pin-modal-subtitle').textContent = labels.subtitle;
   document.getElementById('pin-input').value = '';
   document.getElementById('pin-error').style.display = 'none';
   document.getElementById('pin-modal').classList.remove('hidden');
@@ -199,11 +228,18 @@ function closePinModal() {
 
 function checkPin() {
   const entered = document.getElementById('pin-input').value;
-  if (entered === String(window._STAFF_PIN || '')) {
-    staffUnlocked = true;
-    sessionStorage.setItem('doe-staff-unlocked', '1');
+  const expected = _pendingPinTab === 'tracker' ? window._TRACKER_PIN : window._STAFF_PIN;
+
+  if (entered === String(expected || '')) {
+    if (_pendingPinTab === 'tracker') {
+      trackerUnlocked = true;
+      sessionStorage.setItem('doe-tracker-unlocked', '1');
+    } else {
+      staffUnlocked = true;
+      sessionStorage.setItem('doe-staff-unlocked', '1');
+    }
     closePinModal();
-    showTab('staff');
+    showTab(_pendingPinTab);
   } else {
     document.getElementById('pin-error').style.display = 'block';
     document.getElementById('pin-input').value = '';
@@ -912,7 +948,6 @@ function renderProcessorChart(data) {
       data: {
         labels,
         datasets: [
-          { label: 'Total',    data: totals,   backgroundColor: accentColor },
           { label: 'Accepted', data: accepted, backgroundColor: successColor },
           { label: 'Rejected', data: rejected, backgroundColor: dangerColor },
           { label: 'Pending',  data: pending,  backgroundColor: mutedColor },
@@ -923,8 +958,8 @@ function renderProcessorChart(data) {
         maintainAspectRatio: false,
         plugins: legendAndTooltip,
         scales: {
-          x: { ticks: { color: mutedColor }, grid: { color: gridColor } },
-          y: { beginAtZero: true, ticks: { color: mutedColor, precision: 0 }, grid: { color: gridColor } },
+          x: { stacked: true, ticks: { color: mutedColor }, grid: { color: gridColor } },
+          y: { stacked: true, beginAtZero: true, ticks: { color: mutedColor, precision: 0 }, grid: { color: gridColor } },
         },
       },
     });
@@ -942,9 +977,9 @@ function renderProcessorTracker(data) {
   const tbody = document.getElementById('tr-processor-tbody');
   if (!tbody) return;
   if (!data || !data.length) {
-  tbody.innerHTML = '<tr><td colspan="6" style="padding:24px;text-align:center;color:var(--muted)">No data found.</td></tr>';
-  renderProcessorChart([]);
-  return;
+    tbody.innerHTML = '<tr><td colspan="7" style="padding:24px;text-align:center;color:var(--muted)">No data found.</td></tr>';
+    renderProcessorChart([]);
+    return;
   }
   tbody.innerHTML = data.map(p => {
     const total    = p.total    || 0;
@@ -953,6 +988,10 @@ function renderProcessorTracker(data) {
     const pending  = p.pending  || 0;
     const accPct   = total ? Math.round((accepted / total) * 100) : 0;
     const rejPct   = total ? Math.round((rejected / total) * 100) : 0;
+
+    const services = p.services || [];
+    const servicesFull = services.map(s => `${s.service} (${s.count})`).join(', ') || '—';
+
     return `<tr style="border-bottom:1px solid var(--border)">
       <td style="padding:9px 12px;font-weight:700;color:var(--ink)">${escHtml(p.processor || '—')}</td>
       <td style="padding:9px 12px;text-align:center;font-weight:700;color:var(--ink)">${total}</td>
@@ -970,7 +1009,12 @@ function renderProcessorTracker(data) {
           <div style="width:${accPct}%;background:var(--success);transition:width 0.3s"></div>
           <div style="width:${rejPct}%;background:var(--danger);transition:width 0.3s"></div>
         </div>
-        <div style="font-size:10px;color:var(--muted);margin-top:3px">${accPct}% accepted · ${rejPct}% rejected</div>
+        <div style="font-size:10px;color:var(--muted);margin-top:3px;white-space:nowrap">${accPct}% accepted </div>
+        <div style="font-size:10px;color:var(--muted);white-space:nowrap">${rejPct}% rejected</div>
+      </td>
+      <td style="padding:9px 12px;min-width:220px;font-size:11.5px;color:var(--muted)">
+        ${escHtml(servicesFull)}
+      </td>
       </td>
     </tr>`;
   }).join('');
@@ -990,7 +1034,16 @@ async function exportProcessorTrackerToExcel() {
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet('Processor Performance');
 
-    sheet.columns = [
+    // Collect every distinct service across all processors, ranked by total volume
+    const serviceTotals = {};
+    trProcessorData.forEach(p => {
+      (p.services || []).forEach(s => {
+        serviceTotals[s.service] = (serviceTotals[s.service] || 0) + s.count;
+      });
+    });
+    const serviceNames = Object.keys(serviceTotals).sort((a, b) => serviceTotals[b] - serviceTotals[a]);
+
+    const baseColumns = [
       { header: 'Processor',   key: 'processor', width: 18 },
       { header: 'Total',       key: 'total',      width: 10 },
       { header: 'Accepted',    key: 'accepted',   width: 10 },
@@ -999,6 +1052,12 @@ async function exportProcessorTrackerToExcel() {
       { header: 'Accepted %',  key: 'accPct',      width: 12 },
       { header: 'Rejected %',  key: 'rejPct',      width: 12 },
     ];
+    const serviceColumns = serviceNames.map((name, i) => ({
+      header: name,
+      key:    `svc_${i}`,
+      width:  Math.min(Math.max(name.length + 2, 12), 32),
+    }));
+    sheet.columns = [...baseColumns, ...serviceColumns];
     sheet.getRow(1).font = { bold: true };
 
     trProcessorData.forEach(p => {
@@ -1006,12 +1065,21 @@ async function exportProcessorTrackerToExcel() {
       const accepted = p.accepted || 0;
       const rejected = p.rejected || 0;
       const pending  = p.pending  || 0;
-      sheet.addRow({
+
+      const servicesByName = {};
+      (p.services || []).forEach(s => { servicesByName[s.service] = s.count; });
+
+      const row = {
         processor: p.processor || '—',
         total, accepted, rejected, pending,
         accPct: total ? Math.round((accepted / total) * 100) : 0,
         rejPct: total ? Math.round((rejected / total) * 100) : 0,
+      };
+      serviceNames.forEach((name, i) => {
+        row[`svc_${i}`] = servicesByName[name] || 0;
       });
+
+      sheet.addRow(row);
     });
 
     const [barImg, pieImg] = await Promise.all([
@@ -1023,7 +1091,7 @@ async function exportProcessorTrackerToExcel() {
     const pieImgId = workbook.addImage({ base64: pieImg, extension: 'png' });
 
     const barRow = trProcessorData.length + 3;
-    sheet.getCell(`A${barRow}`).value = 'Bar Chart — Total / Accepted / Rejected / Pending';
+    sheet.getCell(`A${barRow}`).value = 'Bar Chart — Accepted / Rejected / Pending ';
     sheet.getCell(`A${barRow}`).font = { bold: true };
     sheet.addImage(barImgId, { tl: { col: 0, row: barRow }, ext: { width: 650, height: 350 } });
 
@@ -1101,7 +1169,6 @@ function generateChartImage(type, data) {
         data: {
           labels,
           datasets: [
-            { label: 'Total',    data: totals,   backgroundColor: '#2563eb' },
             { label: 'Accepted', data: accepted, backgroundColor: '#22c55e' },
             { label: 'Rejected', data: rejected, backgroundColor: '#ef4444' },
             { label: 'Pending',  data: pending,  backgroundColor: '#94a3b8' },
@@ -1111,8 +1178,8 @@ function generateChartImage(type, data) {
           responsive: false, animation: false,
           plugins: { legend: { position: 'bottom', labels: { color: inkColor } } },
           scales: {
-            x: { ticks: { color: mutedColor } },
-            y: { beginAtZero: true, ticks: { color: mutedColor } },
+            x: { stacked: true, ticks: { color: mutedColor } },
+            y: { stacked: true, beginAtZero: true, ticks: { color: mutedColor } },
           },
         },
         plugins: [whiteBg],
