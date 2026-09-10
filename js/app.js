@@ -399,6 +399,9 @@ function statusLabel(s) {
 }
 
 function actionButton(status, index, id, staffInitials) {
+  const entry = queue.find(q => q.id === id);
+  if (entry && entry.accepted != null) return '';
+  
   if (status === 'serving') {
     const entry = queue.find(q => q.id === id);
     if (entry && entry.accepted != null) return '';

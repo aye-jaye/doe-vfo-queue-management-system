@@ -475,6 +475,17 @@ def get_queue():
     try:
         with conn.cursor() as cur:
             cur.execute("""
+                UPDATE srf_servicerequest
+                SET status = 'done',
+                    date_served       = COALESCE(date_served, NOW()),
+                    entertained_by_id = COALESCE(entertained_by_id, served_by_id),
+                    entertained_on    = COALESCE(entertained_on, NOW())
+                WHERE accepted IS NOT NULL
+                AND (status != 'done' OR entertained_by_id IS NULL)
+            """)
+            conn.commit()
+
+            cur.execute("""
                 SELECT 
                     q.id,
                     q.bus_name,
