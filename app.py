@@ -10,7 +10,9 @@ from flask_cors import CORS
 from datetime import date, datetime, timezone, timedelta
 MANILA_TZ = timezone(timedelta(hours=8))
 import traceback
-from passlib.hash import django_pbkdf2_sha256
+from passlib.hash import django_pbkdf2_sha256 
+from flask.json.provider import DefaultJSONProvider
+import datetime as _dt 
 
 # Load .env file if present (pip install python-dotenv)
 try:
@@ -23,6 +25,14 @@ except ImportError:
 app = Flask(__name__, static_folder='.')
 app.secret_key = os.environ.get('SECRET_KEY', '') 
 CORS(app)
+
+class ISODateJSONProvider(DefaultJSONProvider):
+    def default(self, obj):
+        if isinstance(obj, (_dt.datetime, _dt.date)):
+            return obj.isoformat()
+        return super().default(obj)
+
+app.json = ISODateJSONProvider(app)
 
 # ── DB CONFIG ──────────────────────────────────────────────────────────────────
 DB_CONFIG = {
